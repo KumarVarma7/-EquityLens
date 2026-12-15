@@ -15,6 +15,7 @@ export default function Nifty50Page() {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [sector, setSector] = useState('All')
+  const [sort, setSort] = useState('Symbol')
 
   async function load() {
     setLoading(true)
@@ -38,13 +39,19 @@ export default function Nifty50Page() {
   const filtered = useMemo(() => rows.filter((row) =>
     (sector === 'All' || row.instrument.sector === sector) &&
     `${row.instrument.name} ${row.instrument.symbol}`.toLowerCase().includes(query.toLowerCase())
-  ), [rows, sector, query])
+  ).sort((a, b) => {
+    if (sort === 'Gainers') return (b.quote?.changePercent ?? -Infinity) - (a.quote?.changePercent ?? -Infinity)
+    if (sort === 'Losers') return (a.quote?.changePercent ?? Infinity) - (b.quote?.changePercent ?? Infinity)
+    if (sort === 'Price') return (b.quote?.price ?? -Infinity) - (a.quote?.price ?? -Infinity)
+    return a.instrument.symbol.localeCompare(b.instrument.symbol)
+  }), [rows, sector, query, sort])
 
   const available = rows.filter((row) => row.quote?.price !== null && row.quote?.price !== undefined)
   const changes = available.filter((row) => row.quote?.changePercent !== null && row.quote?.changePercent !== undefined)
   const advancing = changes.filter((row) => (row.quote?.changePercent ?? 0) > 0).length
   const declining = changes.filter((row) => (row.quote?.changePercent ?? 0) < 0).length
   const unchanged = changes.filter((row) => (row.quote?.changePercent ?? 0) === 0).length
+  const unavailable = rows.length - changes.length
 
   function exportCsv() {
     const header = ['Company','Ticker','Sector','Industry','Price','Daily Change','Source','ISIN']
@@ -81,13 +88,14 @@ export default function Nifty50Page() {
           ['Advancing', advancing],
           ['Declining', declining],
           ['Unchanged', unchanged],
-          ['Unavailable', rows.length - available.length],
+          ['Unavailable', unavailable],
         ].map(([label, value]) => <section className="terminal-panel index-card" key={label}><div><span>{label}</span><strong>{value}</strong></div></section>)}
       </div>
       <section className="terminal-panel phase-panel">
         <div className="phase-form">
           <label>Search<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Company or ticker" /></label>
           <label>Sector<select value={sector} onChange={(event) => setSector(event.target.value)}>{sectors.map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}>{['Symbol','Gainers','Losers','Price'].map((item) => <option key={item}>{item}</option>)}</select></label>
           <button className="btn" type="button" onClick={exportCsv}>Export CSV</button>
         </div>
         <div className="nifty-heatmap" aria-label="Nifty 50 heatmap">

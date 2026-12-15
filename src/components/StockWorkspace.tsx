@@ -29,6 +29,18 @@ export function StockWorkspace({ profile }: { profile: StockProfile }) {
   const [activeTab, setActiveTab] = useState('Overview')
   const [mode, setMode] = useState<'simple' | 'advanced'>('simple')
   const [scoreKey, setScoreKey] = useState<string | null>(null)
+  const [newsItems, setNewsItems] = useState<Array<{
+    headline: string
+    articleUrl: string
+    source: string
+    publicationAt: string | null
+    categories: string[]
+    sentiment: string
+    sentimentConfidence: number
+    summary: string
+  }>>([])
+  const [newsLoading, setNewsLoading] = useState(false)
+  const [newsLimitation, setNewsLimitation] = useState('No permitted news provider is configured.')
   const { quote, fundamentals, technicals, score, history } = profile
 
   useEffect(() => {
@@ -38,6 +50,24 @@ export function StockWorkspace({ profile }: { profile: StockProfile }) {
     window.addEventListener('equitylens-view-mode', onMode)
     return () => window.removeEventListener('equitylens-view-mode', onMode)
   }, [])
+
+  useEffect(() => {
+    if (activeTab !== 'News') return
+    let active = true
+    setNewsLoading(true)
+    fetch(`/api/news?symbol=${encodeURIComponent(quote.symbol)}&pageSize=20`, { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error('News unavailable')))
+      .then((payload) => {
+        if (!active) return
+        setNewsItems(Array.isArray(payload.articles) ? payload.articles : [])
+        setNewsLimitation(payload.limitation ?? '')
+      })
+      .catch(() => {
+        if (active) setNewsLimitation('News provider request failed. No records are displayed.')
+      })
+      .finally(() => { if (active) setNewsLoading(false) })
+    return () => { active = false }
+  }, [activeTab, quote.symbol])
 
   const formatCrores = (value: number | null) => value === null ? '—' : `₹${(value / 10000000).toFixed(0)} Cr`
   const formatNumber = (value: number | null) => value === null ? '—' : new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)
@@ -166,7 +196,52 @@ export function StockWorkspace({ profile }: { profile: StockProfile }) {
       )}
       {activeTab === 'News' && (
         <section className="terminal-panel">
-          <div className="empty-terminal"><strong>No live news provider configured</strong><span>Demo news is not current and no provider is currently connected.</span></div>
+          {newsLoading ? (
+            <div className="empty-terminal"><strong>Loading verified news</strong><span>Checking permitted configured feeds.</span></div>
+          ) : newsItems.length ? (
+            <div className="news-card-list">
+              {newsItems.map((item) => (
+                <article className="news-card" key={`${item.articleUrl}-${item.headline}`}>
+                  <div className="news-card-meta"><span>{item.source}</span><span>{item.publicationAt ? new Date(item.publicationAt).toLocaleString('en-IN') : 'Publication time unavailable'}</span></div>
+                  <h3>{item.headline}</h3>
+                  {item.summary && <p>{item.summary}</p>}
+                  <div className="news-card-tags"><span>{item.categories.join(' · ')}</span><span>{item.sentiment} · {Math.round(item.sentimentConfidence * 100)}% confidence</span></div>
+                  <a className="btn" href={item.articleUrl} target="_blank" rel="noopener noreferrer">View original source</a>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-terminal"><strong>No verified company news</strong><span>{newsLimitation}</span></div>
+          )}
+        </section>
+      )}
+      {activeTab === 'Announcements' && (
+        <section className="terminal-panel">
+          <div className="empty-terminal"><strong>No verified corporate announcements</strong><span>Official NSE/BSE or company-disclosure data is not configured for this instrument.</span></div>
+        </section>
+      )}
+      {activeTab === 'Projects & Orders' && (
+        <section className="terminal-panel">
+          <div className="empty-terminal"><strong>No verified project or order disclosures</strong><span>Contract information is shown only when supported by an official source document.</span></div>
+        </section>
+      )}
+      {activeTab === 'Corporate Actions' && (
+        <section className="terminal-panel">
+          <div className="empty-terminal"><strong>No verified corporate actions</strong><span>Dividends, splits and buybacks will appear only from an authenticated permitted provider.</span></div>
+        </section>
+      )}
+      {activeTab === 'Risk Analysis' && (
+        <section className="terminal-panel">
+          <div className="panel-heading compact-heading"><div><span className="panel-kicker">RISK FRAMEWORK</span><h2>Verified risk metrics</h2></div></div>
+          <div className="advanced-metrics">
+            {[
+              ['Historical volatility', technicals.volatility ?? 'N/A — insufficient history'],
+              ['1 year return', technicals.return1y === null ? 'N/A — insufficient history' : `${technicals.return1y.toFixed(2)}%`],
+              ['Maximum drawdown', 'Unavailable — source provider not configured'],
+              ['CAGR', 'Unavailable — source provider not configured'],
+              ['ATR', technicals.atr === null ? 'N/A — insufficient history' : `₹${technicals.atr.toFixed(2)}`],
+            ].map(([label, value]) => <div className="advanced-metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}
+          </div>
         </section>
       )}
       {activeTab === 'Peers' && (

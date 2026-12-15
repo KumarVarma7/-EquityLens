@@ -25,6 +25,7 @@ EquityLens is a Next.js stock and ETF analytics workspace with Supabase authenti
 - `MARKET_DATA_QUOTE_CACHE_SECONDS`: quote cache duration.
 - `MARKET_DATA_HISTORY_CACHE_SECONDS`: history cache duration.
 - `MARKET_DATA_SEARCH_CACHE_SECONDS`: search cache duration.
+- `MARKET_NEWS_RSS_URLS`: optional comma-separated permitted RSS feed URLs.
 - `SUPABASE_URL`: Supabase project URL.
 - `SUPABASE_ANON_KEY`: Supabase public anon key. Never use or expose a service-role key.
 
@@ -65,3 +66,6 @@ Create a Vercel project from this directory. Configure the environment variables
 - Price alerts have no push delivery service configured.
 - AI and generative research are not enabled.
 - Paper trading is intentionally removed.
+- Live financial news requires `MARKET_NEWS_RSS_URLS` to contain permitted RSS URLs.
+- Announcements, projects, earnings and corporate events require verified providers.
+- Provider licensing and public redistribution restrictions remain subject to final review.
